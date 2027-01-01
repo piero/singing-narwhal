@@ -39,7 +39,7 @@ export interface Tiny {
   theme?: { get(): Promise<{ dark: boolean } | null>; on(fn: (dark: boolean) => void): () => void };
   dialog: {
     pickFolder(): Promise<string | null>;
-    saveFile(o?: { types?: string[] }): Promise<string | null>;
+    saveFile(o?: { types?: string[]; name?: string }): Promise<string | null>;
     openFiles(o?: { types?: string[] }): Promise<string[] | null>;
     alert(message: string, o?: { detail?: string; ok?: string }): Promise<unknown>;
     confirm(message: string, o?: { detail?: string; ok?: string; cancel?: string }): Promise<boolean>;
@@ -127,13 +127,15 @@ export class TinyWorkspace implements Workspace {
 }
 
 /** Desktop app: read files anywhere on disk (opened from Finder or picked) through the backend. */
-export function readAbsoluteFiles(paths: string[]): Promise<{ name: string; bytes: Uint8Array }[]> {
+export function readAbsoluteFiles(paths: string[]): Promise<{ name: string; bytes: Uint8Array; path: string }[]> {
   const t = tiny()!;
-  return Promise.all(paths.map(async (p) => ({ name: p.split('/').pop()!, bytes: fromBase64((await t.api.call('readAbsolute', { path: p })) as string) })));
+  return Promise.all(paths.map(async (p) => ({ name: p.split('/').pop()!, bytes: fromBase64((await t.api.call('readAbsolute', { path: p })) as string), path: p })));
 }
 
 /** Desktop app: pick files anywhere on disk and read them. */
-export async function readExternalFiles(types = ['odt', 'odg', 'txt', 'cho', 'chordpro', 'yaml', 'yml', 'png', 'jpg', 'jpeg', 'ttf', 'otf', 'zip']): Promise<{ name: string; bytes: Uint8Array }[]> {
+export async function readExternalFiles(
+  types = ['odt', 'odg', 'txt', 'cho', 'chordpro', 'chopro', 'crd', 'pro', 'yaml', 'yml', 'md', 'markdown', 'png', 'jpg', 'jpeg', 'ttf', 'otf', 'zip'],
+): Promise<{ name: string; bytes: Uint8Array; path: string }[]> {
   const t = tiny()!;
   return readAbsoluteFiles((await t.dialog.openFiles({ types })) ?? []);
 }

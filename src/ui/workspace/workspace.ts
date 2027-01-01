@@ -9,6 +9,7 @@
 
 import { isChordLibrary } from '../../core/chords/diagrams';
 import type { FileLoader } from '../../core/songbook/songbook';
+import { isMarkdownPath } from '../../core/songbook/markdown';
 
 export interface Workspace extends FileLoader {
   name: string;
@@ -30,6 +31,8 @@ export { isChordLibrary };
 export const isSong = (p: string) => /\.(cho|chordpro|chopro|crd|pro)$/i.test(p) && !isChordLibrary(p);
 export const isSongbook = (p: string) => /\.songbook\.ya?ml$/i.test(p);
 export const isPage = (p: string) => /\.page\.ya?ml$/i.test(p);
+/** Markdown pages (.md): free text that a songbook lays out over as many pages as it takes. */
+export const isMarkdown = isMarkdownPath;
 export const isImage = (p: string) => /\.(png|jpe?g)$/i.test(p);
 
 export function toBase64(b: Uint8Array): string {

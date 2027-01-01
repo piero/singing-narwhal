@@ -7,6 +7,7 @@
   import { impose, PAGE_SIZES } from '../../core/print/impose';
   import { buildSongbook, parseSongbook, serializeSongbook, type BuiltBook, type ContentItem, type Songbook } from '../../core/songbook/songbook';
   import { serializePage, starterTemplate, type TemplateName } from '../../core/songbook/pages';
+  import { starterMarkdown } from '../../core/songbook/markdown';
   import { ImageUrls } from '../app/fonts.svelte';
   import { i18n, t, type Key } from '../app/i18n.svelte';
   import FontSelect from '../components/FontSelect.svelte';
@@ -14,8 +15,8 @@
   import Splitter from '../components/Splitter.svelte';
   import { sortable } from '../components/sortable';
   import DragHandle from '../components/DragHandle.svelte';
-  import { importImage, saveFile, zipSongbook } from '../workspace/files';
-  import { isImage, isPage, isSong, type Workspace } from '../workspace/workspace';
+  import { importImage, importPage, saveFile, zipSongbook } from '../workspace/files';
+  import { isImage, isMarkdown, isPage, isSong, type Workspace } from '../workspace/workspace';
   import { openTitle } from '../app/title.svelte';
 
   let {
@@ -173,11 +174,20 @@
     { name: 'empty', label: 'tpl.empty' },
   ];
 
-  /** Add an existing page, or create a new one from a starter template ("new:cover"). */
+  /**
+   * Add an existing page, or create a new one from a starter template ("new:cover"), or
+   * a new Markdown page ("new-md").
+   */
   async function addPageItem(choice: string) {
     if (!choice) return;
     let file = choice;
-    if (choice.startsWith('new:')) {
+    if (choice === 'new-md') {
+      const base = `pages/${t('md.newName')}`;
+      file = `${base}.md`;
+      for (let n = 2; files.includes(file); n++) file = `${base}-${n}.md`;
+      await workspace.writeText(file, starterMarkdown(i18n.lang));
+      onfileschanged();
+    } else if (choice.startsWith('new:')) {
       const name = choice.slice(4) as TemplateName;
       const base = `pages/${t(TEMPLATES.find((x) => x.name === name)!.label).toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
       file = `${base}.page.yaml`;
@@ -193,7 +203,7 @@
     if (c === 'blank') return t('book.blank');
     if ('song' in c) return titles[abs(c.song)] ?? c.song;
     if ('image' in c) return c.image.split('/').pop()!;
-    if ('page' in c) return c.page.split('/').pop()!.replace(/\.page\.ya?ml$/i, '');
+    if ('page' in c) return c.page.split('/').pop()!.replace(/\.page\.ya?ml$|\.(md|markdown)$/i, '');
     return `${t('book.index')} ${c.toc}`;
   }
   function firstPage(c: ContentItem): number | undefined {
@@ -344,8 +354,30 @@
             }}>
             <option value="">{t('book.addPage')}</option>
             {#each files.filter(isPage) as f (f)}<option value={f}>{f.split('/').pop()!.replace(/\.page\.ya?ml$/i, '')}</option>{/each}
-            {#each TEMPLATES as tp (tp.name)}<option value={'new:' + tp.name}>{t('book.newFromTemplate', { name: t(tp.label) })}</option>{/each}
+            {#if files.some(isMarkdown)}
+              <optgroup label={t('md.group')}>
+                {#each files.filter(isMarkdown) as f (f)}<option value={f}>{f.split('/').pop()!.replace(/\.(md|markdown)$/i, '')}</option>{/each}
+              </optgroup>
+            {/if}
+            <optgroup label={t('book.newGroup')}>
+              {#each TEMPLATES as tp (tp.name)}<option value={'new:' + tp.name}>{t('book.newFromTemplate', { name: t(tp.label) })}</option>{/each}
+              <option value="new-md">{t('md.new')}</option>
+            </optgroup>
           </select>
+          <button
+            class="tinted"
+            title={t('book.pageFromComputerHelp')}
+            onclick={async () => {
+              try {
+                const r = await importPage(workspace, files);
+                if (!r) return;
+                onfileschanged();
+                add({ page: rel(r.path) });
+                status = r.missing.length ? t('book.pageImagesMissing', { files: r.missing.join(', ') }) : '';
+              } catch (e) {
+                status = (e as Error).message;
+              }
+            }}>{t('book.pageFromComputer')}</button>
         </div>
         <div class="add-row" style:--k="var(--k-image)">
           <select

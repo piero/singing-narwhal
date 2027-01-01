@@ -18,6 +18,7 @@
   import { i18n, LANGS, setLang, t, type Lang } from './ui/app/i18n.svelte';
   import ImportDialog from './ui/import/ImportDialog.svelte';
   import PageView from './ui/songbook/PageView.svelte';
+  import MarkdownView from './ui/songbook/MarkdownView.svelte';
   import SongView from './ui/song/SongView.svelte';
   import { BrowserWorkspace } from './ui/workspace/browser';
   import { errorText, readAbsoluteFiles, tiny, TinyWorkspace, type UpdateInfo } from './ui/workspace/desktop';
@@ -25,7 +26,7 @@
   import { pickLocalFiles, saveFile, zipSongbook, zipWorkspace } from './ui/workspace/files';
   import { BrowserFolderWorkspace } from './ui/workspace/folder';
   import { pickFolder, recentFolders, type RecentFolder } from './ui/workspace/recent';
-  import { copyWorkspace, isChordLibrary, isPage, isSong, isSongbook, NoWorkspace, type Workspace } from './ui/workspace/workspace';
+  import { copyWorkspace, isChordLibrary, isMarkdown, isPage, isSong, isSongbook, NoWorkspace, type Workspace } from './ui/workspace/workspace';
 
   let fonts = $state<FontRegistry | null>(null);
   let workspace: Workspace = $state(new NoWorkspace());
@@ -367,7 +368,31 @@
   async function saveCopy(path: string) {
     menu = null;
     await openFile.settle();
-    await saveFile(path.split('/').pop()!, await workspace.readBytes(path), 'text/plain');
+    // The copy may have been saved into the workspace folder.
+    if (await saveFile(path.split('/').pop()!, await workspace.readBytes(path), 'text/plain')) await refresh();
+  }
+
+  /** A copy of a page next to it ("name copy"), opened to be changed. */
+  async function duplicate(path: string) {
+    menu = null;
+    if (!(await confirmLeave())) return;
+    await openFile.settle();
+    const now = await workspace.list();
+    const ext = /(\.page\.ya?ml|\.[^./]+)$/i.exec(path)?.[0] ?? '';
+    const base = `${path.slice(0, path.length - ext.length)} ${t('menu.copySuffix')}`;
+    let to = base + ext;
+    for (let n = 2; now.includes(to); n++) to = `${base} ${n}${ext}`;
+    await workspace.writeBytes(to, await workspace.readBytes(path));
+    await refresh();
+    current = to;
+  }
+
+  // Back in the app: the folder may have changed meanwhile (Finder, another app, a file
+  // saved into it), so list it again, and refresh if it did.
+  async function checkFolder() {
+    if (!ready || workspace.kind !== 'folder') return;
+    const now = await workspace.list().catch(() => null);
+    if (now && (now.length !== files.length || now.some((f, i) => f !== files[i]))) await refresh();
   }
 
   /** Export a chord library, also the default one before its file is written. */
@@ -477,11 +502,11 @@
       .sort((a, b) => (titles[a] ?? a).localeCompare(titles[b] ?? b)),
   );
   const books = $derived(files.filter(isSongbook).sort((a, b) => label(a).localeCompare(label(b))));
-  const pages = $derived(files.filter(isPage).filter((f) => !onlyUnused || unused(f)));
-  const unusedCount = $derived(files.filter((f) => (isSong(f) || isPage(f)) && unused(f)).length);
+  const pages = $derived(files.filter((f) => isPage(f) || isMarkdown(f)).filter((f) => !onlyUnused || unused(f)));
+  const unusedCount = $derived(files.filter((f) => (isSong(f) || isPage(f) || isMarkdown(f)) && unused(f)).length);
   /** The songbook open in the editor, whose songs and pages are marked in the sidebar. */
   const openBook = $derived(current && isSongbook(current) ? current : null);
-  const baseName = (f: string) => f.split('/').pop()!.replace(/\.(songbook|page)\.ya?ml$/i, '');
+  const baseName = (f: string) => f.split('/').pop()!.replace(/\.(songbook|page)\.ya?ml$|\.(md|markdown)$/i, '');
   /** The name a file is shown by: a song's or songbook's title, else its file name. */
   const label = (f: string) => (isSong(f) || isSongbook(f) ? titles[f] || baseName(f) : isChordLibrary(f) ? libraryName(f) : baseName(f));
   const libraries = $derived(chordLibraries(files));
@@ -526,11 +551,14 @@
     if (!value || value === label(path)) return;
     await withEditorsClosed(async () => {
       if (isChordLibrary(path)) await writeDefaultLibrary(workspace, files, path);
+      // The folder as it is now: files may have been added outside the app (e.g. "Save a
+      // copy as…" into it), and the new name must not be taken.
+      const now = await workspace.list();
       const to = isSong(path)
-        ? await renameSong(workspace, files, path, value)
+        ? await renameSong(workspace, now, path, value)
         : isSongbook(path)
-          ? await renameSongbook(workspace, files, path, value)
-          : await renameFile(workspace, files, path, value);
+          ? await renameSongbook(workspace, now, path, value)
+          : await renameFile(workspace, now, path, value);
       if (isChordLibrary(path)) libraryRenamed(path, to);
       return { from: path, to };
     });
@@ -559,7 +587,7 @@
     // Unsaved changes to a deleted file are gone with it.
     if (open && paths.includes(open)) await openFile.discard();
     await withEditorsClosed(async () => {
-      await deleteFiles(workspace, files, paths);
+      await deleteFiles(workspace, await workspace.list(), paths);
       for (const p of paths) delete titles[p];
       selected = [];
       selecting = false;
@@ -740,6 +768,7 @@
 <svelte:window
   onclick={() => (menu = null)}
   onbeforeunload={leaving}
+  onfocus={() => checkFolder().catch(() => {})}
   onkeydown={(e) => {
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') {
       e.preventDefault();
@@ -831,7 +860,7 @@
 
       <h3>{t('side.pages')} <button class="add" onclick={newPage} title={t('side.newPage')}>+</button></h3>
       <ul>
-        {#each pages as f (f)}{@render item(f, '📄 ' + baseName(f))}{/each}
+        {#each pages as f (f)}{@render item(f, (isMarkdown(f) ? '📝 ' : '📄 ') + baseName(f))}{/each}
       </ul>
 
       <h3>
@@ -926,7 +955,7 @@
       {/if}
     </div>
     {#if error}<div class="error" role="alert">{error} <button aria-label="✕" onclick={() => (error = '')}>✕</button></div>{/if}
-    {#if fonts && current && (isSong(current) || isPage(current)) && usedIn[current]?.length}
+    {#if fonts && current && (isSong(current) || isPage(current) || isMarkdown(current)) && usedIn[current]?.length}
       <div class="used-in">
         {t('side.inBooksLabel')}
         {#each usedIn[current] as b (b)}<button onclick={() => go(b)}>📖 {label(b)}</button>{/each}
@@ -949,6 +978,10 @@
     {:else if current && isChordLibrary(current)}
       {#key current}
         <ChordLibraryView {workspace} path={current} {fonts} onsaved={refresh} />
+      {/key}
+    {:else if current && isMarkdown(current)}
+      {#key current}
+        <MarkdownView {workspace} path={current} {fonts} {files} />
       {/key}
     {:else if current && isPage(current)}
       {#key current}
@@ -988,6 +1021,9 @@
       {/if}
     {:else}
       <button role="menuitem" onclick={() => rename(m.path)}>{t('menu.rename')}</button>
+      {#if isPage(m.path) || isMarkdown(m.path)}
+        <button role="menuitem" onclick={() => duplicate(m.path)}>{t('menu.duplicate')}</button>
+      {/if}
       <button role="menuitem" onclick={() => saveCopy(m.path)}>{t('menu.saveAs')}</button>
       {#if isSongbook(m.path)}
         <button role="menuitem" onclick={() => downloadBookZip(m.path)}>{t('book.zip')}</button>

@@ -57,7 +57,8 @@ flowchart TB
  .cho ──parse──▶ SongDoc ──layout──▶ pages (display list) ──┬──▶ SVG preview
                                        ▲                    └──▶ impose ──▶ PDF (pdf-lib)
  .songbook.yaml ──────── assemble ─────┘   (index, page numbers, blanks, images, pages)
- .page.yaml ──────────── layoutPage ───┘
+ .page.yaml ──────────── layoutPage ───┤
+ .md ────────────────── layoutMarkdown ─┘
 ```
 
 - **Parsing** (`chordpro.ts`) keeps one entry per source line, so a song can be edited and
@@ -350,6 +351,7 @@ elements:
 | Element | Options |
 |---|---|
 | `text` | `font`, `size`, `align`, `line_height`, `indent` |
+| `markdown` | Markdown text (as in [Markdown pages](#markdown-pages-md), without page breaks), as tall as it needs; `font` (a family: bold and italic are its styles), `size` |
 | `image` | `height` (pt or `fill`), `width` (fraction of the page width), `align` |
 | `box` | label; `height`, `radius`, `line_width`, `font`, `size`, `align` |
 | `lines` | number of ruled lines or `fill`; `spacing` |
@@ -359,6 +361,39 @@ elements:
 All elements except `space` accept `margin` (space above, in points). New pages start
 from built-in templates (`starterTemplate` in `pages.ts`). `{{title}}` is replaced with the
 title of the songbook the page is printed in.
+
+### Markdown pages (`.md`)
+
+Free text for a songbook (introductions, rules, prayers), included like a page
+(`- page: pages/intro.md`) and laid out by `markdown.ts` in the songbook's font (headings
+in its title font, text at its lyrics size) over as many pages as the text needs. A
+`page_number: true` on the item numbers all of them.
+
+| Markdown | Printed as |
+|---|---|
+| `#` … `######`, or a line underlined with `===` / `---` | heading, in bold |
+| `**bold**`, `*italic*`, `` `code` `` | bold, italic, Liberation Mono |
+| `[text](url)` | the text only |
+| `- item`, `1. item`, indented for nesting | bulleted or numbered list |
+| `> text` | italic quote with a bar on its left |
+| ```` ``` ```` fenced block | monospaced lines, cut at the margin |
+| `---`, `***` | horizontal rule |
+| `![alt](x.png)` on its own line | image, as wide as the text at most; a box saying so if it is not found |
+| `\newpage`, `<!-- pagebreak -->` | new page |
+| two trailing spaces or `\` at the end of a line | line break |
+| `{{title}}`, `{{year}}`, `{{date}}` | as in pages |
+
+An image is looked for next to the `.md` file (as Markdown editors write paths), then
+relative to the songbook (as in other pages), then in `images/` by its file name, where
+the import dialog puts pictures (`imageCandidates`); `%20` and the like are decoded, and
+an address on the computer (`/Users/…`) is looked for in `images/` only.
+
+Front matter, HTML comments and tags are left out; tables and other HTML are printed as
+plain text. A heading is never left at the bottom of a page without the text after it,
+and a paragraph's first line never alone; an image too tall for the rest of the page goes
+on the next one unless shrinking it to fit keeps two thirds of its size. The editor
+(`MarkdownView.svelte`) previews the text in the default song style, since the font
+depends on the songbook that prints it.
 
 ## Storage
 

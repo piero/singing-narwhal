@@ -110,6 +110,7 @@ editor's shortcuts, next to *Editor | ChordPro source*).
 | ChordPro songs (from other apps) | `.cho`, `.chordpro`, `.chopro`, `.crd`, `.pro` | copied into `songs/` as they are |
 | Pictures for covers or full pages | `.png`, `.jpg` | copied into `images/` |
 | Extra fonts | `.ttf`, `.otf` | copied into `fonts/`, usable in pages |
+| Text pages | `.md` (Markdown) | copied into `pages/` |
 | Single pages and songbooks | `.page.yaml`, `.songbook.yaml` | copied into `pages/` and the top folder; to bring the songs and pages a songbook uses, import its folder instead |
 | A songbook folder, or any folder of the files above | a folder (**Choose a folder…**) | everything is added to the workspace in the same subfolders, replacing files with the same path; `.odt`, `.txt` and `.odg` files in it are converted |
 | A backup or a zipped songbook folder | `.zip` | the same as its folder |
@@ -225,6 +226,13 @@ import its file into the workspace.
 1. Click **+** next to *Songbooks*.
 2. Add songs (one by one or all at once), an index, blank pages, images, and pages such as
    a cover or a notes page (**Add page…**, started from a template and then editable).
+   For longer text (an introduction, rules, prayers) choose **New text page (Markdown)**
+   in the same list, or import a `.md` file: it is printed in the songbook's font, on as
+   many pages as it needs. Its editor's **?** lists the Markdown it understands. Put its
+   pictures next to the `.md` file or in `images/`.
+   **+ Page from computer…** adds a page or text page saved elsewhere (e.g. with **Save a
+   copy as…**); the desktop app also copies the pictures it finds next to that file.
+   Inside a page, **+ Markdown** adds a block of formatted text among the other elements.
 3. Choose the page size and printing (usually A5 booklet), then **Export PDF**.
 4. Print double-sided, flipping on the short edge, fold the stack in half and staple. The
    page order is already arranged for that.

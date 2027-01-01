@@ -13,11 +13,12 @@
   import { IMPORTABLE, importFile, importText, slugify } from '../../core/import';
   import { importOdg } from '../../core/import/odg';
   import { pageImages, parsePage, serializePage } from '../../core/songbook/pages';
+  import { imageCandidates, markdownImages, parseMarkdown } from '../../core/songbook/markdown';
   import { defaultSongbook, parseSongbook, resolveBookPath, serializeSongbook, songbookFiles, type ContentItem } from '../../core/songbook/songbook';
   import { t } from '../app/i18n.svelte';
   import { readExternalFiles, tiny } from '../workspace/desktop';
   import { filesFromFolder, filesFromZip, isHidden } from '../workspace/files';
-  import { isChordLibrary, isImage, isPage, isSong, isSongbook, type Workspace } from '../workspace/workspace';
+  import { isChordLibrary, isImage, isMarkdown, isPage, isSong, isSongbook, type Workspace } from '../workspace/workspace';
 
   let { workspace, fonts, files, onclose }: { workspace: Workspace; fonts: FontRegistry; files: string[]; onclose: (opened?: string) => void } = $props();
 
@@ -64,6 +65,7 @@
     if (isFontFile(base)) return { source: base, path: unique(`fonts/${stem}`, ext), bytes };
     if (isSongbook(base)) return { source: base, path: unique(base.replace(/\.songbook\.ya?ml$/i, ''), '.songbook.yaml'), text: decode(bytes) };
     if (isPage(base)) return { source: base, path: unique(`pages/${base.replace(/\.page\.ya?ml$/i, '')}`, '.page.yaml'), text: decode(bytes) };
+    if (isMarkdown(base)) return { source: base, path: unique(`pages/${stem}`, ext), text: decode(bytes) };
     // A chord library (by its name, or a ChordPro file of diagrams only) goes in chords/,
     // replacing the workspace's library with the same name (whatever its case).
     if (isChordLibrary(base) || (/\.(txt|text|cho|chordpro|chopro|crd|pro)$/i.test(base) && isLibraryText(decode(bytes)))) {
@@ -151,7 +153,7 @@
     let skipped = 0;
     for (const [path, bytes] of entries) {
       if (isHidden(path)) continue;
-      if (isSong(path) || isSongbook(path) || isPage(path) || isChordLibrary(path) || isImage(path) || isFontFile(path)) {
+      if (isSong(path) || isSongbook(path) || isPage(path) || isMarkdown(path) || isChordLibrary(path) || isImage(path) || isFontFile(path)) {
         const text = isImage(path) || isFontFile(path) ? undefined : decode(bytes);
         const i = items.findIndex((it) => it.path === path);
         if (i >= 0) items.splice(i, 1);
@@ -198,6 +200,11 @@
         if (isSongbook(it.path)) for (const p of (await songbookFiles(it.path, [...have], readText)).missing) out.add(p);
         // Paths in a page are relative to the songbook that shows it; check from the top folder.
         else if (isPage(it.path)) for (const src of pageImages(parsePage(it.text))) if (!have.has(resolveBookPath('', src))) out.add(src);
+        else if (isMarkdown(it.path))
+          for (const src of markdownImages(parseMarkdown(it.text))) {
+            const at = imageCandidates(it.path, src);
+            if (at.length && !at.some((c) => have.has(c))) out.add(src);
+          }
       } catch {
         // Not valid YAML: the editor reports it once the file is opened.
       }
@@ -220,7 +227,7 @@
     const input = document.createElement('input');
     input.type = 'file';
     input.multiple = true;
-    input.accept = '.odt,.odg,.txt,.cho,.chordpro,.chopro,.crd,.yaml,.yml,.png,.jpg,.jpeg,.ttf,.otf,.zip';
+    input.accept = '.odt,.odg,.txt,.cho,.chordpro,.chopro,.crd,.yaml,.yml,.md,.markdown,.png,.jpg,.jpeg,.ttf,.otf,.zip';
     input.onchange = async () => add(await readAll([...(input.files ?? [])]));
     input.click();
   }

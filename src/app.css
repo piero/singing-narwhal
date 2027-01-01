@@ -21,6 +21,7 @@
   --k-lines: #e09a2f;
   --k-space: #7b8494;
   --k-rule: #1f9aa8;
+  --k-markdown: #c2588a;
   /* Kinds of songbook contents (--k-image as above). */
   --k-song: #3a7fc8;
   --k-page: #8b5cd6;
@@ -58,6 +59,7 @@
   --k-lines: #f0b257;
   --k-space: #9aa3b2;
   --k-rule: #4cc4d2;
+  --k-markdown: #e58bb5;
   --k-song: #6aa8ee;
   --k-page: #b292f5;
   --k-toc: #f0b257;

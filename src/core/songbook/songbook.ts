@@ -15,16 +15,18 @@
 import YAML from 'yaml';
 import { parseSong } from '../song/chordpro';
 import type { Notation } from '../chords/chords';
-import { fontIdForFile, isFontFile, type FontRegistry } from '../assets/fonts';
+import { fontFamily, fontIdForFile, isFontFile, type FontRegistry } from '../assets/fonts';
 import { PAGE_SIZES, impose, type ImpositionKind, type PageSizeName, type Sheet } from '../print/impose';
 import type { LaidPage, TextItem } from '../print/display';
 import { DEFAULT_STYLE, layoutSong, loadedStyle, type Columns, type SongStyle } from '../song/layout';
 import { imageSize } from '../assets/images';
 import { layoutPage, parsePage, pageImages } from './pages';
+import { imageCandidates, isMarkdownPath, layoutMarkdown, loadMarkdownImages, markdownImages, parseMarkdown } from './markdown';
 
 export type ContentItem =
   | { song: string; columns?: Columns; scale?: number }
   | { image: string; caption?: string }
+  /** A page (.page.yaml), or Markdown text (.md) over as many pages as it takes. */
   | { page: string; page_number?: boolean }
   | { toc: string }
   | 'blank';
@@ -213,6 +215,26 @@ export async function buildSongbook(songbook: Songbook, fonts: FontRegistry, loa
       } catch (e) {
         warnings.push(`${item.song}: ${(e as Error).message}`);
       }
+    } else if ('page' in item && isMarkdownPath(item.page)) {
+      try {
+        const md = await loadMarkdownImages(parseMarkdown(await loader.readText(item.page)), item.page, loader.readBytes);
+        for (const src of md.missing) warnings.push(`${item.page}: ${src}: image not found`);
+        const { blocks, imageSizes } = md;
+        const laid = layoutMarkdown(blocks, {
+          fonts,
+          width,
+          height,
+          margin: book.style.margin,
+          family: fontFamily(book.style.lyrics.font),
+          headingFamily: fontFamily(book.style.title.font),
+          size: book.style.lyrics.size,
+          vars: { title: book.title },
+          imageSizes,
+        });
+        parts.push({ kind: 'pages', pages: laid.map((page) => ({ page, folio: !!item.page_number })) });
+      } catch (e) {
+        warnings.push(`${item.page}: ${(e as Error).message}`);
+      }
     } else if ('page' in item) {
       try {
         const t = parsePage(await loader.readText(item.page));
@@ -319,6 +341,7 @@ export async function songbookFiles(
   const files = new Set<string>([bookPath]);
   const missing = new Set<string>();
   const fontIds = new Set<string>();
+  const families = new Set<string>();
   const want = (p: string) => (have.has(p) ? files.add(p) : missing.add(p));
 
   const book = parseSongbook(await readText(bookPath));
@@ -331,12 +354,20 @@ export async function songbookFiles(
       const p = resolveBookPath(bookPath, item.page);
       want(p);
       if (!have.has(p)) continue;
+      if (isMarkdownPath(p)) {
+        for (const src of markdownImages(parseMarkdown(await readText(p)))) {
+          const at = imageCandidates(item.page, src).map((c) => resolveBookPath(bookPath, c));
+          if (at.length) want(at.find((c) => have.has(c)) ?? at[0]);
+        }
+        continue;
+      }
       // Paths inside a page are relative to the songbook too (pages are read through its loader).
       const page = parsePage(await readText(p));
       for (const src of pageImages(page)) want(resolveBookPath(bookPath, src));
-      for (const el of page.elements) if ('font' in el && el.font) fontIds.add(el.font);
+      // A Markdown element names a family, of which it may use every style.
+      for (const el of page.elements) if ('font' in el && el.font) ('markdown' in el ? families : fontIds).add(el.font);
     }
   }
-  for (const f of workspaceFiles) if (isFontFile(f) && fontIds.has(fontIdForFile(f))) files.add(f);
+  for (const f of workspaceFiles) if (isFontFile(f) && (fontIds.has(fontIdForFile(f)) || families.has(fontFamily(fontIdForFile(f))))) files.add(f);
   return { files: [...files], missing: [...missing] };
 }

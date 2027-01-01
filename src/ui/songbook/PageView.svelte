@@ -102,6 +102,7 @@
 
   const KINDS: { kind: ElementKind; label: Key; make: () => PageElement }[] = [
     { kind: 'text', label: 'page.text', make: () => ({ text: 'Testo', size: 14 }) },
+    { kind: 'markdown', label: 'page.markdown', make: () => ({ markdown: t('page.markdownStarter'), size: 12 }) },
     { kind: 'image', label: 'page.image', make: () => ({ image: '', height: 'fill' }) },
     { kind: 'box', label: 'page.box', make: () => ({ box: '', height: 80, radius: 10 }) },
     { kind: 'lines', label: 'page.lines', make: () => ({ lines: 10, spacing: 22 }) },
@@ -130,6 +131,7 @@
   }
   function summary(e: PageElement): string {
     if ('text' in e) return e.text.split('\n').find((l) => l.trim()) ?? t('page.emptyText');
+    if ('markdown' in e) return e.markdown.split('\n').find((l) => l.trim())?.replace(/^\s*(#+|[-*+>]|\d+[.)])\s*/, '') ?? t('page.emptyText');
     if ('image' in e) return e.image ? e.image.split('/').pop()! : t('page.noImage');
     if ('box' in e) return e.box || t('page.emptyText');
     if ('lines' in e) return e.lines === 'fill' ? t('page.fill') : `× ${e.lines}`;
@@ -261,6 +263,15 @@
                     {@render alignPicker(e)}
                     {@render number(t('page.lineHeight'), e.line_height, (v) => (e.line_height = v), { min: 0.8, step: 0.05, placeholder: '1.25' })}
                     {@render number(t('page.indent'), e.indent, (v) => (e.indent = v), { min: 0, placeholder: '0' })}
+                  {:else if 'markdown' in e}
+                    <textarea class="wide mono" rows={Math.max(4, e.markdown.split('\n').length)} bind:value={e.markdown} aria-label={t('page.markdown')}></textarea>
+                    <div class="field font">
+                      <span class="caption">{t('page.font')} <Help text={t('page.markdownHelp')} /></span>
+                      <div class="controls">
+                        <FontSelect {fonts} value={fontFamily(e.font ?? DEFAULT_STYLE.lyrics.font)} onchange={(f) => (e.font = f)} />
+                      </div>
+                    </div>
+                    {@render number(t('page.size'), e.size, (v) => (e.size = v), { min: 4, step: 0.5, placeholder: '12' })}
                   {:else if 'image' in e}
                     <div class="field wide">
                       <span class="caption">{t('page.image')}</span>
@@ -525,6 +536,9 @@
     box-sizing: border-box;
     font: 14px/1.4 inherit;
     resize: vertical;
+  }
+  .fields textarea.mono {
+    font: 13px/1.5 ui-monospace, Menlo, monospace;
   }
   input,
   select,

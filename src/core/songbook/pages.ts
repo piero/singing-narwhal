@@ -19,7 +19,12 @@
 
 import YAML from 'yaml';
 import type { FontRegistry } from '../assets/fonts';
-import type { DrawItem, LaidPage } from '../print/display';
+import { shiftItem, type DrawItem, type LaidPage } from '../print/display';
+import { fontFamily } from '../assets/fonts';
+import { layoutMarkdownBox, markdownImages, parseMarkdown } from './markdown';
+import { fillVars, type PageVars } from './vars';
+
+export { fillVars, type PageVars };
 
 export type Align = 'left' | 'center' | 'right';
 export type Height = number | 'fill';
@@ -67,8 +72,15 @@ export interface RuleElement extends Common {
   rule: true;
   line_width?: number;
 }
+/** Markdown text (headings, bold, italic, lists, quotes…), as tall as it needs. */
+export interface MarkdownElement extends Common {
+  markdown: string;
+  /** Font family (bold and italic are its variants); default: the song font. */
+  font?: string;
+  size?: number;
+}
 
-export type PageElement = TextElement | ImageElement | BoxElement | LinesElement | SpaceElement | RuleElement;
+export type PageElement = TextElement | ImageElement | BoxElement | LinesElement | SpaceElement | RuleElement | MarkdownElement;
 
 export interface PageDoc {
   /** Page margin in points (default: the song margins). */
@@ -76,10 +88,11 @@ export interface PageDoc {
   elements: PageElement[];
 }
 
-export type ElementKind = 'text' | 'image' | 'box' | 'lines' | 'space' | 'rule';
+export type ElementKind = 'text' | 'markdown' | 'image' | 'box' | 'lines' | 'space' | 'rule';
 
 export function elementKind(e: PageElement): ElementKind {
   if ('text' in e) return 'text';
+  if ('markdown' in e) return 'markdown';
   if ('image' in e) return 'image';
   if ('box' in e) return 'box';
   if ('lines' in e) return 'lines';
@@ -99,18 +112,6 @@ export function serializePage(t: PageDoc): string {
   return YAML.stringify(out);
 }
 
-export interface PageVars {
-  title: string;
-  date?: Date;
-}
-
-function fill(text: string, vars: PageVars): string {
-  const d = vars.date ?? new Date();
-  return text
-    .replace(/\{\{\s*title\s*\}\}/g, vars.title)
-    .replace(/\{\{\s*year\s*\}\}/g, String(d.getFullYear()))
-    .replace(/\{\{\s*date\s*\}\}/g, d.toLocaleDateString());
-}
 
 export interface PageLayoutContext {
   fonts: FontRegistry;
@@ -157,15 +158,27 @@ export function layoutPage(t: PageDoc, ctx: PageLayoutContext): LaidPage & { bou
   const fontOf = (f?: string) => (f ? fonts.resolve(f, ctx.defaultFont) : ctx.defaultFont);
 
   // First pass: fixed heights, and how many elements share the free space.
-  type Measured = { el: PageElement; fixed: number; fills: boolean; lines?: string[] };
+  type Measured = { el: PageElement; fixed: number; fills: boolean; lines?: string[]; drawn?: DrawItem[] };
   const measured: Measured[] = t.elements.map((el) => {
     const margin = 'margin' in el ? (el.margin ?? 0) : 0;
     switch (elementKind(el)) {
       case 'text': {
         const e = el as TextElement;
         const size = e.size ?? 12;
-        const lines = wrap(fonts, fontOf(e.font), size, fill(e.text ?? '', ctx.vars), innerW - (e.indent ?? 0));
+        const lines = wrap(fonts, fontOf(e.font), size, fillVars(e.text ?? '', ctx.vars), innerW - (e.indent ?? 0));
         return { el, fixed: margin + lines.length * size * (e.line_height ?? 1.25), fills: false, lines };
+      }
+      case 'markdown': {
+        const e = el as MarkdownElement;
+        const box = layoutMarkdownBox(parseMarkdown(e.markdown ?? ''), {
+          fonts,
+          width: innerW,
+          family: fontFamily(e.font ?? ctx.defaultFont),
+          size: e.size ?? 12,
+          vars: ctx.vars,
+          imageSizes: ctx.imageSizes,
+        });
+        return { el, fixed: margin + box.height, fills: false, drawn: box.items };
       }
       case 'image': {
         const e = el as ImageElement;
@@ -218,6 +231,10 @@ export function layoutPage(t: PageDoc, ctx: PageLayoutContext): LaidPage & { bou
         }
         break;
       }
+      case 'markdown':
+        for (const it of x.drawn!) items.push(shiftItem(it, m, y));
+        y += x.fixed - margin;
+        break;
       case 'image': {
         const e = el as ImageElement;
         const sz = ctx.imageSizes[e.image];
@@ -240,7 +257,7 @@ export function layoutPage(t: PageDoc, ctx: PageLayoutContext): LaidPage & { bou
         if (e.box) {
           const font = fontOf(e.font);
           const size = e.size ?? 13;
-          const label = fill(e.box, ctx.vars);
+          const label = fillVars(e.box, ctx.vars);
           const pad = Math.max(8, r * 0.6);
           const w = fonts.width(font, size, label);
           const lx = e.align === 'center' ? m + (innerW - w) / 2 : e.align === 'right' ? m + innerW - pad - w : m + pad;
@@ -275,7 +292,7 @@ export function layoutPage(t: PageDoc, ctx: PageLayoutContext): LaidPage & { bou
 
 /** Images referenced by a page, to load their sizes before layout. */
 export function pageImages(t: PageDoc): string[] {
-  return t.elements.filter((e): e is ImageElement => 'image' in e && !!e.image).map((e) => e.image);
+  return t.elements.flatMap((e) => ('image' in e && e.image ? [e.image] : 'markdown' in e ? markdownImages(parseMarkdown(e.markdown ?? '')) : []));
 }
 
 // --- Starter templates: initial content for new pages ---------------------
