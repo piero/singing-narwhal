@@ -36,6 +36,13 @@ describe('songbook files', () => {
     expect(back.style.comment.font).toBe('LiberationSans-Italic');
   });
 
+  it('saves the option to print pages in the songbook font', () => {
+    const b = defaultSongbook();
+    expect(serializeSongbook(b)).not.toContain('pages_font');
+    b.pagesFont = true;
+    expect(parseSongbook(serializeSongbook(b)).pagesFont).toBe(true);
+  });
+
   it('resolves paths relative to the songbook', () => {
     expect(resolveBookPath('books/x.songbook.yaml', '../songs/a.cho')).toBe('songs/a.cho');
     expect(resolveBookPath('books/x.songbook.yaml', 'local.cho')).toBe('books/local.cho');
@@ -57,5 +64,20 @@ describe('page templates', () => {
     const box = page.items.find((i) => i.type === 'rect');
     expect(title).toBeTruthy();
     expect(box && box.type === 'rect' && box.y + box.height).toBeCloseTo(595 - 28);
+  });
+
+  it('prints every element in the given family, keeping bold and italic', () => {
+    const page = layoutPage(starterTemplate('cover', 'it'), {
+      fonts,
+      width: 420,
+      height: 595,
+      defaultMargin: 28,
+      defaultFont: 'LiberationSerif-Regular',
+      family: 'LiberationMono',
+      vars: { title: 'Canzoniere' },
+      imageSizes: {},
+    });
+    const texts = page.items.flatMap((i) => (i.type === 'text' ? [i.font] : []));
+    expect(texts).toEqual(['LiberationMono-Bold', 'LiberationMono-Italic']);
   });
 });

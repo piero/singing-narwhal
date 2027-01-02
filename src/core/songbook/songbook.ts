@@ -43,6 +43,8 @@ export interface Songbook {
   /** Start songs longer than one page on a left page, so they can be read without turning. */
   keepSpreads: boolean;
   foldLine: boolean;
+  /** Print the pages (.page.yaml) in the songbook font too, instead of the fonts they name. */
+  pagesFont: boolean;
   style: SongStyle;
   contents: ContentItem[];
 }
@@ -70,6 +72,7 @@ export function defaultSongbook(): Songbook {
     pageNumbers: true,
     keepSpreads: true,
     foldLine: true,
+    pagesFont: false,
     style: DEFAULT_STYLE,
     contents: [],
   };
@@ -88,6 +91,7 @@ export function parseSongbook(src: string): Songbook {
     pageNumbers: (y.page_numbers as boolean) ?? d.pageNumbers,
     keepSpreads: (y.keep_spreads as boolean) ?? d.keepSpreads,
     foldLine: (y.fold_line as boolean) ?? d.foldLine,
+    pagesFont: (y.pages_font as boolean) ?? d.pagesFont,
     style: mergeStyle(d.style, y.style as DeepPartial<SongStyle>),
     contents: ((y.contents as ContentItem[]) ?? []).map((c) => (c === null ? 'blank' : c)),
   };
@@ -102,6 +106,7 @@ export function serializeSongbook(b: Songbook): string {
   if (b.pageNumbers !== d.pageNumbers) y.page_numbers = b.pageNumbers;
   if (b.keepSpreads !== d.keepSpreads) y.keep_spreads = b.keepSpreads;
   if (b.foldLine !== d.foldLine) y.fold_line = b.foldLine;
+  if (b.pagesFont !== d.pagesFont) y.pages_font = b.pagesFont;
   // Only write the style values that differ from the defaults.
   const style: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(b.style)) {
@@ -252,6 +257,7 @@ export async function buildSongbook(songbook: Songbook, fonts: FontRegistry, loa
           height,
           defaultMargin: book.style.margin.left,
           defaultFont: book.style.lyrics.font,
+          family: book.pagesFont ? fontFamily(book.style.lyrics.font) : undefined,
           vars: { title: book.title },
           imageSizes,
         });
@@ -364,6 +370,7 @@ export async function songbookFiles(
       // Paths inside a page are relative to the songbook too (pages are read through its loader).
       const page = parsePage(await readText(p));
       for (const src of pageImages(page)) want(resolveBookPath(bookPath, src));
+      if (book.pagesFont) continue; // the page prints in the songbook font
       // A Markdown element names a family, of which it may use every style.
       for (const el of page.elements) if ('font' in el && el.font) ('markdown' in el ? families : fontIds).add(el.font);
     }

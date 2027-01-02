@@ -328,7 +328,8 @@ contents:
 ```
 
 Other options: `show_chords`, `page_numbers`, `keep_spreads` (start 2-page songs on a
-left page), `fold_line`. A `page` item accepts `page_number: true` to number that page.
+left page), `fold_line`, `pages_font` (print `.page.yaml` pages in the songbook font,
+keeping each element's bold and italic; Markdown pages always use it). A `page` item accepts `page_number: true` to number that page.
 
 ### Pages (`.page.yaml`)
 

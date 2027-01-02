@@ -20,7 +20,7 @@
 import YAML from 'yaml';
 import type { FontRegistry } from '../assets/fonts';
 import { shiftItem, type DrawItem, type LaidPage } from '../print/display';
-import { fontFamily } from '../assets/fonts';
+import { fontFamily, fontVariant, loadedFont } from '../assets/fonts';
 import { layoutMarkdownBox, markdownImages, parseMarkdown } from './markdown';
 import { fillVars, type PageVars } from './vars';
 
@@ -119,6 +119,8 @@ export interface PageLayoutContext {
   height: number;
   defaultMargin: number;
   defaultFont: string;
+  /** Font family for every element, in place of the fonts they name (keeping bold and italic). */
+  family?: string;
   vars: PageVars;
   /** Pixel size of each image referenced by the page (missing: skipped). */
   imageSizes: Record<string, { width: number; height: number }>;
@@ -155,7 +157,10 @@ export function layoutPage(t: PageDoc, ctx: PageLayoutContext): LaidPage & { bou
   const { fonts, width, height } = ctx;
   const m = t.margin ?? ctx.defaultMargin;
   const innerW = width - 2 * m;
-  const fontOf = (f?: string) => (f ? fonts.resolve(f, ctx.defaultFont) : ctx.defaultFont);
+  const fontOf = (f?: string) =>
+    !f ? ctx.defaultFont
+    : ctx.family ? loadedFont(fonts, fontVariant(fonts, ctx.family, /Bold/.test(f), /Italic|Oblique/.test(f)))
+    : fonts.resolve(f, ctx.defaultFont);
 
   // First pass: fixed heights, and how many elements share the free space.
   type Measured = { el: PageElement; fixed: number; fills: boolean; lines?: string[]; drawn?: DrawItem[] };
@@ -173,7 +178,7 @@ export function layoutPage(t: PageDoc, ctx: PageLayoutContext): LaidPage & { bou
         const box = layoutMarkdownBox(parseMarkdown(e.markdown ?? ''), {
           fonts,
           width: innerW,
-          family: fontFamily(e.font ?? ctx.defaultFont),
+          family: ctx.family ?? fontFamily(e.font ?? ctx.defaultFont),
           size: e.size ?? 12,
           vars: ctx.vars,
           imageSizes: ctx.imageSizes,

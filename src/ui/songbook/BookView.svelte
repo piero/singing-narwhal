@@ -284,6 +284,7 @@
             <label class="row"><span>{t('book.lyricsSize')}</span><input type="number" step="0.5" min="6" max="20" bind:value={book.style.lyrics.size} /></label>
             <label class="row"><span>{t('book.chordsSize')}</span><input type="number" step="0.5" min="6" max="20" bind:value={book.style.chords.size} /></label>
             <label class="check"><input type="checkbox" bind:checked={book.showChords} /> {t('book.showChords')}</label>
+            <label class="check" title={t('book.pagesFontHelp')}><input type="checkbox" bind:checked={book.pagesFont} /> {t('book.pagesFont')}</label>
           </fieldset>
         </div>
       </details>

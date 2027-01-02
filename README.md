@@ -233,7 +233,9 @@ import its file into the workspace.
    **+ Page from computer…** adds a page or text page saved elsewhere (e.g. with **Save a
    copy as…**); the desktop app also copies the pictures it finds next to that file.
    Inside a page, **+ Markdown** adds a block of formatted text among the other elements.
-3. Choose the page size and printing (usually A5 booklet), then **Export PDF**.
+3. Choose the page size and printing (usually A5 booklet), then **Export PDF**. The
+   songbook's **Font** changes its songs; tick **Same font for pages** to print its pages
+   in that font too (bold and italic stay as they are).
 4. Print double-sided, flipping on the short edge, fold the stack in half and staple. The
    page order is already arranged for that.
 
