@@ -483,7 +483,17 @@ function header(ctx: Ctx, s: SongStructure, x0: number, width: number): { items:
   return { items, height: y };
 }
 
-function flow(ctx: Ctx, s: SongStructure, columns: 1 | 2): { pages: LaidPage[]; wrapped: number } {
+/**
+ * Lay the song out in pages of `columns` columns. `lastBottom`, when given, is the
+ * lowest y the text may reach from page `lastPage` on: it shortens the columns of the
+ * last page so that they come out balanced.
+ */
+function flow(
+  ctx: Ctx,
+  s: SongStructure,
+  columns: 1 | 2,
+  balance?: { lastPage: number; lastBottom: number },
+): { pages: LaidPage[]; wrapped: number } {
   const { opts, style } = ctx;
   const m = style.margin;
   const innerW = opts.width - m.left - m.right;
@@ -497,11 +507,13 @@ function flow(ctx: Ctx, s: SongStructure, columns: 1 | 2): { pages: LaidPage[]; 
   let y = 0;
   let top = 0;
   let wrapped = 0;
-  const bottom = opts.height - m.bottom;
+  const fullBottom = opts.height - m.bottom;
+  let bottom = fullBottom;
 
   const newPage = (first: boolean) => {
     page = { width: opts.width, height: opts.height, items: [] };
     pages.push(page);
+    bottom = balance && pages.length - 1 >= balance.lastPage ? balance.lastBottom : fullBottom;
     top = m.top;
     if (first) {
       const h = header(ctx, s, m.left, innerW);
@@ -636,7 +648,7 @@ export function layoutSong(doc: SongDoc, fonts: FontRegistry, songStyle: SongSty
   if (opts.scale) scales.push(opts.scale);
   else for (let k = 1; k >= style.minScale - 1e-9; k -= 0.05) scales.push(Math.round(k * 100) / 100);
 
-  let best: { pages: LaidPage[]; scale: number; columns: 1 | 2; wrapped: number } | null = null;
+  let best: { pages: LaidPage[]; scale: number; columns: 1 | 2; wrapped: number; ctx: Ctx } | null = null;
   const better = (a: NonNullable<typeof best>, b: typeof best) => {
     if (!b) return true;
     if (a.pages.length !== b.pages.length) return a.pages.length < b.pages.length;
@@ -652,11 +664,38 @@ export function layoutSong(doc: SongDoc, fonts: FontRegistry, songStyle: SongSty
       const base = { fonts, style, scale, opts, spelling };
       const ctx: Ctx = { ...base, chorusIndent: chorusIndent(base, s) };
       const r = flow(ctx, s, columns);
-      const cand = { ...r, scale, columns };
+      const cand = { ...r, scale, columns, ctx };
       if (better(cand, best)) best = cand;
     }
     // Smaller text only helps to save pages or avoid wraps.
     if (best && best.pages.length === 1 && best.wrapped === 0) break;
   }
-  return { pages: best!.pages, columns: best!.columns, scale: best!.scale, title: s.title };
+  const pages = best!.columns === 2 ? balanced(best!.ctx, s, best!.pages) : best!.pages;
+  return { pages, columns: best!.columns, scale: best!.scale, title: s.title };
+}
+
+/**
+ * Balance the two columns of the last page: the shortest column height that still
+ * fits the song in as many pages. Without it a song that fits in one column would
+ * leave the second column of its page empty.
+ */
+function balanced(ctx: Ctx, s: SongStructure, pages: LaidPage[]): LaidPage[] {
+  const lastPage = pages.length - 1;
+  const try_ = (lastBottom: number) => {
+    const r = flow(ctx, s, 2, { lastPage, lastBottom });
+    return r.pages.length === pages.length ? r.pages : null;
+  };
+  let lo = ctx.style.margin.top;
+  let hi = ctx.opts.height - ctx.style.margin.bottom;
+  let best = pages;
+  // Half a point is finer than any line height.
+  while (hi - lo > 0.5) {
+    const mid = (lo + hi) / 2;
+    const r = try_(mid);
+    if (r) {
+      best = r;
+      hi = mid;
+    } else lo = mid;
+  }
+  return best;
 }

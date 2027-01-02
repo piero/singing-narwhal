@@ -78,6 +78,17 @@ describe('layout', () => {
     expect(r.columns).toBe(2);
   });
 
+  it('balances two columns when the song would fit in one', () => {
+    const verse = 'Lorem ipsum dolor sit amet\n'.repeat(4);
+    const text = Array.from({ length: 4 }, () => verse).join('\n');
+    const r = layoutSong(parseSong(`{title: Short}\n${text}`), fonts, DEFAULT_STYLE, { ...opts, columns: 2, showChords: false });
+    expect(r.pages.length).toBe(1);
+    const xs = r.pages[0].items.filter((i) => i.type === 'text' && i.role === 'lyrics').map((i) => (i.type === 'text' ? i.x : 0));
+    const left = Math.min(...xs);
+    expect(xs.filter((x) => x === left).length).toBe(8);
+    expect(xs.filter((x) => x > left).length).toBe(8);
+  });
+
   it('shrinks the text rather than leave a lone word on a wrapped row', () => {
     const doc = parseSong('{title: T}\n{columns: 2}\n{soc}\nVi[Si-]vendo [Sol]l\'avven[Re]tura nella[La] branca [Fa#]E\n{eoc}\n');
     const r = layoutSong(doc, fonts, DEFAULT_STYLE, opts);
