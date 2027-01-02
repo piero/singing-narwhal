@@ -1,27 +1,27 @@
 {
-  "version": "0.9.1",
+  "version": "0.9.2",
   "linux": {
     "arm64": {
-      "version": "0.9.1",
-      "url": "https://github.com/piero/singing-narwhal/releases/download/v0.9.1/narwhal-0.9.1-linux-arm64.tar.gz",
-      "sha256": "39dcc1ed879e6fd58824d05a779db36006761f044048b5eda7896bf2d0f86275"
+      "version": "0.9.2",
+      "url": "https://github.com/piero/singing-narwhal/releases/download/v0.9.2/narwhal-0.9.2-linux-arm64.tar.gz",
+      "sha256": "7f6087279e9302e142feb143cf45a7bbbf5652b0afc32c7529a5af8885ec63f1"
     },
     "x86_64": {
-      "version": "0.9.1",
-      "url": "https://github.com/piero/singing-narwhal/releases/download/v0.9.1/narwhal-0.9.1-linux-x86_64.tar.gz",
-      "sha256": "b7703af16fa6f3c514309abe7961837425fdc6e565308ce284ec4996196ec282"
+      "version": "0.9.2",
+      "url": "https://github.com/piero/singing-narwhal/releases/download/v0.9.2/narwhal-0.9.2-linux-x86_64.tar.gz",
+      "sha256": "9bf4b8359a41eec4ffd7bd3bf04780bb4a76df4b4780899c6e4de2b761cc402b"
     }
   },
-  "url": "https://github.com/piero/singing-narwhal/releases/download/v0.9.1/narwhal-0.9.1.zip",
-  "sha256": "a24bcdf5de7da991a281b2ddd5017f66454fe44488baebb960086865f5314f73",
+  "url": "https://github.com/piero/singing-narwhal/releases/download/v0.9.2/narwhal-0.9.2.zip",
+  "sha256": "7602f710ffe4fca960f212c5cf8853e1e24a4c4f6939dd980f3e165f7352f524",
   "win": {
-    "version": "0.9.1",
-    "url": "https://github.com/piero/singing-narwhal/releases/download/v0.9.1/narwhal-0.9.1-win.zip",
-    "sha256": "3065f9c8aae0fd9d508f83b62f4a21af045914f977e7dcfa16d9fc37da48c6ef",
+    "version": "0.9.2",
+    "url": "https://github.com/piero/singing-narwhal/releases/download/v0.9.2/narwhal-0.9.2-win.zip",
+    "sha256": "3ff5fd399a5f313d72d7ddf0aaeaf676f72ec48ec559f1af852e4384a59d3e59",
     "x86_64": {
-      "version": "0.9.1",
-      "url": "https://github.com/piero/singing-narwhal/releases/download/v0.9.1/narwhal-0.9.1-win.zip",
-      "sha256": "3065f9c8aae0fd9d508f83b62f4a21af045914f977e7dcfa16d9fc37da48c6ef"
+      "version": "0.9.2",
+      "url": "https://github.com/piero/singing-narwhal/releases/download/v0.9.2/narwhal-0.9.2-win.zip",
+      "sha256": "3ff5fd399a5f313d72d7ddf0aaeaf676f72ec48ec559f1af852e4384a59d3e59"
     }
   }
 }
